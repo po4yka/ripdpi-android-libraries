@@ -12,4 +12,5 @@ apply(from = "gradle/robolectric.gradle.kts")
 
 subprojects {
     group = "com.poyka.ripdpi"
+    version = rootProject.version
 }

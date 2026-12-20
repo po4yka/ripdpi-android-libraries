@@ -1,0 +1,28 @@
+name: Android libraries
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+      - name: Install the pinned Android platform
+        run: |
+          sdk=$(sed -n 's/^ripdpi.compileSdk=//p' gradle.properties)
+          minor=$(sed -n 's/^ripdpi.compileSdkMinor=//p' gradle.properties)
+          if [[ "$minor" -gt 0 ]]; then sdk="$sdk.$minor"; fi
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-$sdk"
+      - name: Build contracts and compile both runtime editions
+        run: |
+          ./gradlew --max-workers=2 --no-parallel -Pripdpi.requireLibXray=false \
+            :core:engine-api:assembleDebug :core:engine-api:testDebugUnitTest \
+            :core:data:model:testStandardDebugUnitTest :core:data:model:testExtendedDebugUnitTest \
+            :core:data:catalog:testDebugUnitTest :core:data:settings:testDebugUnitTest \
+            :core:data:runtime-state:testDebugUnitTest \
+            :core:engine:compileStandardDebugKotlin :core:engine:compileExtendedDebugKotlin

@@ -1,8 +1,12 @@
-# Build the Android engine libraries outside the application
+# RIPDPI Android libraries
+
+The six Gradle libraries have one version in `gradle.properties`. They release independently of the application and the Rust workspace. The application pins the Git revision and verifies the trees of the six modules. Make library changes in this repository first.
+
+The `Upstream-Commit` trailers link imported history to the original commits in [RIPDPI](https://github.com/po4yka/RIPDPI) through `cbd0aef467b7c32b53ea3bc34c01acf7512c2975`.
 
 ## Inputs
 
-Use a new directory and one source revision for the libraries and their native archives.
+Use the revision of these libraries pinned by the application that produces your native archives.
 The producer builds `:core:engine-native` from Rust and the pinned helper sources.
 It includes the JNI libraries, edition assets and Rust notices in each AAR.
 Keep the commit and the checksums of the AARs with your build inputs.
@@ -14,16 +18,13 @@ Run these commands at the root of a clean checkout on an ARM64 host.
 
 ```sh
 out=$(mktemp -d)
-bash scripts/export-android-libraries.sh "$out/libraries"
+python3 scripts/ci/library_sources.py checkout android "$out/libraries"
 ./gradlew :core:engine-native:assembleStandardDebug :core:engine-native:assembleExtendedDebug \
   -Pripdpi.requireRustNotices=true -Pripdpi.nativeAbisOverride=arm64-v8a
 archives="$PWD/core/engine-native/build/outputs/aar"
 ```
 
-The exporter reads tracked files at HEAD. An optional second argument selects a Git revision.
-It includes the four data libraries, engine API, Kotlin engine, GeoSite schema, contract fixtures,
-build plugins, quality rules and Xray build inputs. It omits the app and the Rust source tree.
-Keep the module paths in this directory when you move it into its own repository.
+The checkout contains the four data libraries, engine API, Kotlin engine, GeoSite schema, contract fixtures, build plugins, quality rules and Xray build inputs. The application owns the native archive producer.
 
 ## Consumer
 
@@ -50,7 +51,7 @@ python3 scripts/ci/check_android_consumer.py "$out/libraries/consumer/build/outp
 
 The sample compiles the public proxy API and packages the runtime. It does not start a service.
 The debug check uses the Xray stub if no verified AAR is present.
-CI supplies the verified Xray directory through `ripdpi.prebuiltXrayAarDir` and checks
+The application CI supplies the verified Xray directory through `ripdpi.prebuiltXrayAarDir` and checks
 the Go library and notices with `--require-xray`. Release builds require verified
 Xray artifacts for all supported ABIs. Gradle selects the release file by name. Compare its SHA-256 digest with the producer record before use.
 

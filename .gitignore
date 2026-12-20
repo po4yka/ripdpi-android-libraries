@@ -105,3 +105,5 @@ app/src/main/assets/preset.json
 # verified against native/naiveproxy-upstream/sources.json, never committed.
 native/naiveproxy-upstream/artifacts/
 /.plans/
+
+/native/aar/
