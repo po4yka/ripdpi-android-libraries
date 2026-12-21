@@ -3,9 +3,7 @@ package com.poyka.ripdpi.data.strategy
 import com.poyka.ripdpi.proto.AppSettings
 
 const val DefaultSplitMarker = "1"
-const val CanonicalDefaultSplitMarker = "host+1"
 const val DefaultDisoobSplitMarker = "host+3"
-const val DefaultFakeOffsetMarker = "0"
 const val DefaultTlsRecordMarker = "0"
 const val DefaultTlsRandRecFragmentCount = 4
 const val DefaultTlsRandRecMinFragmentSize = 16

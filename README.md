@@ -1,6 +1,6 @@
 # RIPDPI Android libraries
 
-The six Gradle libraries have one version in `gradle.properties`. They release independently of the application and the Rust workspace. The application pins the Git revision and verifies the trees of the six modules. Make library changes in this repository first.
+The Gradle libraries share one version in `gradle.properties`. They release independently of the application and the Rust workspace. The application verifies the pinned Git revision and version. Make library changes in this repository first.
 
 The `Upstream-Commit` trailers link imported history to the original commits in [RIPDPI](https://github.com/po4yka/RIPDPI) through `cbd0aef467b7c32b53ea3bc34c01acf7512c2975`.
 
@@ -24,7 +24,7 @@ python3 scripts/ci/library_sources.py checkout android "$out/libraries"
 archives="$PWD/core/engine-native/build/outputs/aar"
 ```
 
-The checkout contains the four data libraries, engine API, Kotlin engine, GeoSite schema, contract fixtures, build plugins, quality rules and Xray build inputs. The application owns the native archive producer.
+The checkout contains the four data libraries, shared engine models, engine API, Kotlin engine, GeoSite schema, contract fixtures, build plugins, quality rules and Xray build inputs. The application owns the native archive producer.
 
 ## Consumer
 
@@ -37,6 +37,8 @@ the Gradle project directly.
 
 The sample in `consumer` is a separate Gradle build. It uses `includeBuild` and depends
 on `com.poyka.ripdpi:engine`. For an API-only client use `com.poyka.ripdpi:engine-api`.
+It exports `:core:engine-model` without the application settings schema.
+If your client needs the `AppSettings` protobuf, also depend on `com.poyka.ripdpi:model`.
 An application must select a matching `runtimeEdition`, restrict ABIs to those in the
 archive and set `packaging.jniLibs.useLegacyPackaging = true` so the system extracts
 executable helpers into `nativeLibraryDir`.

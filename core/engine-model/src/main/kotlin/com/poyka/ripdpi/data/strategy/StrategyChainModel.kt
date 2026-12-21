@@ -1,6 +1,5 @@
 package com.poyka.ripdpi.data.strategy
 
-import com.poyka.ripdpi.data.status.Mode
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.Serializable
 
@@ -156,56 +155,10 @@ data class StrategyChainSet(
     val udpSteps: List<UdpChainStepModel> = emptyList(),
 )
 
-val TcpChainStepKind.isTlsPrelude: Boolean
-    get() = this == TcpChainStepKind.TlsRec || this == TcpChainStepKind.TlsRandRec
-
-fun primaryTcpChainStep(tcpSteps: List<TcpChainStepModel>): TcpChainStepModel? =
-    tcpSteps.firstOrNull { !it.kind.isTlsPrelude }
-
-fun primaryDesyncMethod(tcpSteps: List<TcpChainStepModel>): String =
-    primaryTcpChainStep(tcpSteps)?.kind?.desyncMethodLabel() ?: "none"
-
-fun tlsPreludeTcpChainStep(tcpSteps: List<TcpChainStepModel>): TcpChainStepModel? =
-    tcpSteps.firstOrNull { it.kind.isTlsPrelude }
-
-fun replaceTlsPreludeTcpChainSteps(
-    tcpSteps: List<TcpChainStepModel>,
-    newPreludeSteps: List<TcpChainStepModel>,
-): List<TcpChainStepModel> {
-    val updated =
-        newPreludeSteps.map(::normalizeTcpChainStepModel) +
-            tcpSteps.filterNot { it.kind.isTlsPrelude }
-    validateTcpChain(updated)
-    return updated
-}
-
-// ROADMAP-architecture-refactor W1
-@Suppress("ReturnCount")
-fun rewritePrimaryTcpMarker(
-    tcpSteps: List<TcpChainStepModel>,
-    marker: String,
-): List<TcpChainStepModel> {
-    val index = tcpSteps.indexOfFirst { !it.kind.isTlsPrelude }
-    if (index < 0) {
-        return tcpSteps
-    }
-    val step = tcpSteps[index]
-    if (!step.kind.supportsAdaptiveMarker) {
-        return tcpSteps
-    }
-    return tcpSteps.toMutableList().apply {
-        this[index] = normalizeTcpChainStepModel(step.copy(marker = marker))
-    }
-}
-
-const val DefaultAdaptiveFakeTtlDelta = -1
-const val DefaultAdaptiveFakeTtlMin = 3
-const val DefaultAdaptiveFakeTtlMax = 12
-const val DefaultAdaptiveFakeTtlFallback = 8
-const val DefaultAdaptiveFallbackCacheTtlSeconds = 90
-const val DefaultAdaptiveFallbackCachePrefixV4 = 24
-const val DefaultFakeSni = "www.iana.org"
-const val FakePayloadProfileCompatDefault = "compat_default"
-const val QuicInitialModeRouteAndCache = "route_and_cache"
-const val QuicFakeProfileDisabled = "disabled"
-const val FakeTlsSourceProfile = "profile"
+fun canonicalDefaultTcpChainSteps(): List<TcpChainStepModel> =
+    listOf(
+        TcpChainStepModel(
+            kind = TcpChainStepKind.Split,
+            marker = CanonicalDefaultSplitMarker,
+        ),
+    )

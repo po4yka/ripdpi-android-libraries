@@ -1,11 +1,9 @@
 package com.poyka.ripdpi.data.strategy
 
-const val FakeOrderDefault = "0"
 const val FakeOrderAllFakesFirst = "1"
 const val FakeOrderInterleaveRealFirst = "2"
 const val FakeOrderAllRealsFirst = "3"
 
-const val FakeSeqModeDuplicate = "duplicate"
 const val FakeSeqModeSequential = "sequential"
 
 val SupportedFakeOrderValues =

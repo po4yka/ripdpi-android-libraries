@@ -87,6 +87,7 @@ listOf("standard", "extended").forEach { edition ->
 }
 
 dependencies {
+    api(project(":core:engine-model"))
     api(libs.ipaddress)
     api(libs.protobuf.javalite)
     implementation(libs.kotlinx.coroutines.core)

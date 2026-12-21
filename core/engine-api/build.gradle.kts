@@ -16,7 +16,7 @@ extensions.configure<LibraryExtension> {
 }
 
 dependencies {
-    api(project(":core:data:model"))
+    api(project(":core:engine-model"))
     implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.bundles.unit.test)
