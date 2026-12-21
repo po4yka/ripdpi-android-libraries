@@ -1,5 +1,10 @@
+import java.io.File
+
 val nativeArchives = providers.gradleProperty("ripdpi.nativeAarDir")
 
+if (nativeArchives.isPresent) {
+    require(File(nativeArchives.get()).isAbsolute) { "ripdpi.nativeAarDir must be an absolute path" }
+}
 dependencyResolutionManagement.repositories {
     exclusiveContent {
         forRepository {

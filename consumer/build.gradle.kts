@@ -9,7 +9,8 @@ android {
     compileSdk = providers.gradleProperty("ripdpi.compileSdk").get().toInt()
     compileSdkMinor = providers.gradleProperty("ripdpi.compileSdkMinor").get().toInt()
     defaultConfig {
-        ndk.abiFilters += "arm64-v8a"
+        ndk.abiFilters += providers.gradleProperty("ripdpi.nativeAbisOverride").getOrElse("arm64-v8a").split(",")
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = providers.gradleProperty("ripdpi.minSdk").get().toInt()
     }
     flavorDimensions += "runtimeEdition"
@@ -21,4 +22,7 @@ android {
 
 dependencies {
     implementation("com.poyka.ripdpi:engine")
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.kotlinx.coroutines.core)
 }

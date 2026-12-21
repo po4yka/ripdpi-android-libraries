@@ -12,6 +12,9 @@ pluginManagement {
     }
 }
 
+require(providers.gradleProperty("ripdpi.nativeAarDir").isPresent) {
+    "Supply the native archives and their manifests with -Pripdpi.nativeAarDir"
+}
 includeBuild("..")
 apply(from = "gradle/repositories.settings.gradle.kts")
 apply(from = "gradle/native-archives.settings.gradle.kts")

@@ -113,7 +113,7 @@ extensions.configure<LibraryExtension> {
     }
 }
 
-val packagedXrayAbis =
+val packagedAbis =
     extensions
         .getByType<LibraryExtension>()
         .defaultConfig.ndk.abiFilters
@@ -140,7 +140,7 @@ fun registerXrayVerifier(
     inputs.dir(rootProject.file("native/xray/patches"))
     inputs.dir(xrayArtifactDir).optional(true).withPropertyName("xrayArtifactDir")
     inputs.property("linkXray", linkXray)
-    inputs.property("selectedAbis", packagedXrayAbis)
+    inputs.property("selectedAbis", packagedAbis)
     inputs.property("release", release)
     // Debug packaging may use the stub only when libXray is not required; release never may.
     val strict = release || requireLibXray
@@ -151,7 +151,7 @@ fun registerXrayVerifier(
     }
     environment("RIPDPI_XRAY_AAR_DIR", xrayArtifactDir.get().absolutePath)
     commandLine("bash", verifyScript.absolutePath)
-    if (release) args("--release") else args("--abis", packagedXrayAbis)
+    if (release) args("--release") else args("--abis", packagedAbis)
 }
 
 registerXrayVerifier("verifyLibXrayArtifacts", release = false)
@@ -171,8 +171,25 @@ if (findProject(":core:engine-native") != null) {
             val edition = variant.productFlavors.toMap().getValue("runtimeEdition")
             val archive = "com.poyka.ripdpi:engine-native:$edition-${variant.buildType}@aar"
             dependencies.add("${variant.name}RuntimeOnly", archive)
+            val preBuild = "pre${variant.name.replaceFirstChar { it.uppercase() }}Build"
+            val dir = providers.gradleProperty("ripdpi.nativeAarDir")
+            val runtimeDir = rootProject.file(dir.getOrElse("native/aar"))
+            if (dir.isPresent || runtimeDir.exists()) {
+                val build = requireNotNull(variant.buildType)
+                val runtime = runtimeDir.resolve("engine-native-$edition-$build.aar")
+                val verify =
+                    tasks.register<Exec>(variant.computeTaskName("verify", "NativeContract")) {
+                        val script = rootProject.file("scripts/native/runtime_archive.py")
+                        inputs.files(script, runtime, File(runtime.path + ".json"))
+                        inputs.dir(file("src/main"))
+                        inputs.property("abis", packagedAbis)
+                        commandLine("python3", script, runtime, edition, build, packagedAbis)
+                    }
+                tasks.matching { it.name == preBuild }.configureEach {
+                    dependsOn(verify)
+                }
+            }
             if (variant.buildType == "release") {
-                val preBuild = "pre${variant.name.replaceFirstChar { it.uppercase() }}Build"
                 tasks.matching { it.name == preBuild }.configureEach {
                     dependsOn("verifyLibXrayReleaseArtifacts")
                 }
