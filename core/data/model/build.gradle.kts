@@ -39,10 +39,6 @@ abstract class PrepareSettingsSchema : DefaultTask() {
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val sourceDir: DirectoryProperty
 
-    @get:InputDirectory
-    @get:PathSensitive(PathSensitivity.RELATIVE)
-    abstract val geoSchemaDir: DirectoryProperty
-
     @get:Input
     abstract val standard: Property<Boolean>
 
@@ -55,7 +51,7 @@ abstract class PrepareSettingsSchema : DefaultTask() {
         val output = outputDir.get()
         val settingsSchema = "app_settings.proto"
         fileSystemOperations.sync {
-            from(source, geoSchemaDir)
+            from(source)
             into(output)
         }
         if (!standard.get()) return
@@ -78,12 +74,10 @@ abstract class PrepareSettingsSchema : DefaultTask() {
     }
 }
 
-val geoSchema = rootProject.layout.projectDirectory.dir("native/rust/crates/runtime/ripdpi-geo/proto")
 listOf("standard", "extended").forEach { edition ->
     val prepare =
         tasks.register<PrepareSettingsSchema>("prepare${edition.replaceFirstChar { it.uppercase() }}SettingsSchema") {
             sourceDir.set(layout.projectDirectory.dir("src/main/proto"))
-            geoSchemaDir.set(geoSchema)
             standard.set(edition == "standard")
             outputDir.set(layout.buildDirectory.dir("generated/schema/$edition"))
         }
