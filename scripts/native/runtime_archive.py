@@ -76,7 +76,7 @@ def check(aar: Path, edition: str, build_type: str, requested: set[str], produce
     with ZipFile(aar) as archive:
         validate_libraries(archive, abis, producer)
         if producer:
-            manifest = producer / "native/rust/crates/dpi/ripdpi-strategy-config/assets" / edition / "lua/lua-manifest.json"
+            manifest = producer / "native/rust/network/crates/dpi/ripdpi-strategy-config/assets" / edition / "lua/lua-manifest.json"
             if archive.read("assets/lua/lua-manifest.json") != manifest.read_bytes():
                 raise ValueError("Wrong native edition")
     with aar.open("rb") as stream:
