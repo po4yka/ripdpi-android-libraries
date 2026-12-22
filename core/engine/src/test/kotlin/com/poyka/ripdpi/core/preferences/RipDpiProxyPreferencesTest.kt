@@ -67,6 +67,8 @@ import org.junit.Test
 
 @Suppress("LargeClass")
 class RipDpiProxyPreferencesTest {
+    private val listenerCredentials = LocalSocksCredentials("session-user", "pass-1")
+
     private companion object {
         const val LegacyCommandLineProgram = "cia" + "dpi"
         const val LegacyStrategyPreset = "bye" + "dpi_default"
@@ -903,7 +905,7 @@ class RipDpiProxyPreferencesTest {
                     ),
             )
 
-        val routed = preferences.withAwgEgressPort(10809, emptyList()) as RipDpiProxyUIPreferences
+        val routed = preferences.withAwgEgressPort(10809, emptyList(), listenerCredentials) as RipDpiProxyUIPreferences
 
         assertNull(routed.awg)
         assertFalse(routed.relay.enabled)
@@ -912,6 +914,7 @@ class RipDpiProxyPreferencesTest {
         assertEquals(AmneziaWgAllTrafficRouteHosts, routed.warp.routeHosts)
         assertEquals("127.0.0.1", routed.warp.localSocksHost)
         assertEquals(10809, routed.warp.localSocksPort)
+        assertEquals(listenerCredentials, routed.warp.localSocksAuth)
     }
 
     @Test
@@ -942,7 +945,7 @@ class RipDpiProxyPreferencesTest {
 
         assertEquals(request, withLogContext.awgConfigOrNull())
 
-        val routed = withLogContext.withAwgEgressPort(10809, emptyList())
+        val routed = withLogContext.withAwgEgressPort(10809, emptyList(), listenerCredentials)
         val payload = routed.toNativeConfigJson().parseJsonObject()
         val relay = payload.objectAt("upstreamRelay")
         val warp = payload.objectAt("warp")
@@ -990,7 +993,7 @@ class RipDpiProxyPreferencesTest {
 
         assertEquals(request, preferences.awgConfigOrNull())
 
-        val routed = preferences.withAwgEgressPort(10809, emptyList())
+        val routed = preferences.withAwgEgressPort(10809, emptyList(), listenerCredentials)
         val payload = routed.toNativeConfigJson().parseJsonObject()
         val relay = payload.objectAt("upstreamRelay")
         val warp = payload.objectAt("warp")

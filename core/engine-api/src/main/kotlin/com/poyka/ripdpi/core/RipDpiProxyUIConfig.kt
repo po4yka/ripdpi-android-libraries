@@ -370,4 +370,5 @@ data class RipDpiWarpConfig(
     val amnezia: RipDpiWarpAmneziaConfig = RipDpiWarpAmneziaConfig(),
     val localSocksHost: String = "127.0.0.1",
     val localSocksPort: Int = DefaultWarpLocalSocksPort,
+    @Transient val localSocksAuth: LocalSocksCredentials? = null,
 )

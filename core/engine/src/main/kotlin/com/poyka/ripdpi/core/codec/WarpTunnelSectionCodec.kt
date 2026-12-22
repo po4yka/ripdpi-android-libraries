@@ -1,5 +1,6 @@
 package com.poyka.ripdpi.core.codec
 
+import com.poyka.ripdpi.core.LocalSocksCredentials
 import com.poyka.ripdpi.core.RipDpiWarpAmneziaConfig
 import com.poyka.ripdpi.core.RipDpiWarpConfig
 import com.poyka.ripdpi.core.RipDpiWarpManualEndpointConfig
@@ -62,6 +63,8 @@ internal data class NativeWarpConfig(
     val amnezia: NativeWarpAmneziaConfig = NativeWarpAmneziaConfig(),
     val localSocksHost: String = "127.0.0.1",
     val localSocksPort: Int = 11888,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val localSocksAuth: LocalSocksCredentials? = null,
 )
 
 @Serializable
@@ -120,6 +123,7 @@ internal object WarpSectionCodec {
                 ),
             localSocksHost = value.localSocksHost,
             localSocksPort = value.localSocksPort,
+            localSocksAuth = value.localSocksAuth,
         )
 
     fun toNative(value: RipDpiWarpConfig): NativeWarpConfig =
@@ -166,6 +170,7 @@ internal object WarpSectionCodec {
                 ),
             localSocksHost = value.localSocksHost,
             localSocksPort = value.localSocksPort,
+            localSocksAuth = value.localSocksAuth,
         )
 }
 

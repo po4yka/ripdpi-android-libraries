@@ -1,12 +1,15 @@
 package com.poyka.ripdpi.core.codec
 
 import com.poyka.ripdpi.core.AmneziaWgAllTrafficRouteHosts
+import com.poyka.ripdpi.core.LocalSocksCredentials
 import com.poyka.ripdpi.core.RipDpiProxyJsonPreferences
 import com.poyka.ripdpi.core.RipDpiProxyUIPreferences
 import com.poyka.ripdpi.core.RipDpiWarpConfig
 import com.poyka.ripdpi.core.decodeRipDpiProxyUiPreferences
+import com.poyka.ripdpi.core.warpConfigOrNull
 import com.poyka.ripdpi.core.withAwgEgressPort
 import com.poyka.ripdpi.core.withLocalProxySessionOverrides
+import com.poyka.ripdpi.core.withWarpSocksAuth
 import com.poyka.ripdpi.core.withoutAwgDnsServers
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -21,6 +24,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AwgDnsRuntimeProjectionTest {
+    private val credentials = LocalSocksCredentials("session-user", "session-pass")
+
     @Test
     fun activeProjectionCopiesResolversAcrossUiJsonAndSessionPreferences() {
         val resolvers = mutableListOf("10.77.0.1", "fd77::1")
@@ -33,20 +38,47 @@ class AwgDnsRuntimeProjectionTest {
                     LocalProxySessionOverrides(listenPortOverride = 18081, authToken = "token"),
                 ),
             )
-        val projected = inputs.map { it.withAwgEgressPort(10809, resolvers) }
+        val projected = inputs.map { it.withAwgEgressPort(10809, resolvers, credentials) }
         resolvers.clear()
         projected.forEach {
             val decoded = requireNotNull(decodeRipDpiProxyUiPreferences(it.toNativeConfigJson()))
             assertEquals(listOf("10.77.0.1", "fd77::1"), decoded.warp.awgDnsServers)
             assertEquals(AmneziaWgAllTrafficRouteHosts, decoded.warp.routeHosts)
+            assertEquals(credentials, decoded.warp.localSocksAuth)
             assertEquals(base.destinationRouting, decoded.destinationRouting)
         }
         assertTrue(projected.last().toNativeConfigJson().contains("token"))
     }
 
     @Test
+    fun warpListenerCredentialsReachTheNativeConfigAcrossUiJsonAndSessionPreferences() {
+        val base = RipDpiProxyUIPreferences(warp = RipDpiWarpConfig(enabled = true, routeMode = "rules"))
+        assertFalse(base.toNativeConfigJson().contains("localSocksAuth"))
+        listOf(
+            base,
+            RipDpiProxyJsonPreferences(base.toNativeConfigJson()),
+            base.withLocalProxySessionOverrides(LocalProxySessionOverrides(listenPortOverride = 18081)),
+        ).forEach {
+            val auth =
+                Json
+                    .parseToJsonElement(it.withWarpSocksAuth(credentials).toNativeConfigJson())
+                    .jsonObject
+                    .getValue("warp")
+                    .jsonObject["localSocksAuth"]
+            assertEquals(Json.parseToJsonElement("""{"username":"session-user","password":"session-pass"}"""), auth)
+        }
+        assertFalse(
+            base
+                .withWarpSocksAuth(credentials)
+                .warpConfigOrNull()
+                .toString()
+                .contains("session-pass"),
+        )
+    }
+
+    @Test
     fun emptyAuthorityIsOmittedAndRememberedAuthorityCanBeCleared() {
-        val active = RipDpiProxyUIPreferences().withAwgEgressPort(10809, listOf("10.77.0.1"))
+        val active = RipDpiProxyUIPreferences().withAwgEgressPort(10809, listOf("10.77.0.1"), credentials)
         val remembered = RipDpiProxyJsonPreferences(active.toNativeConfigJson())
         listOf(RipDpiProxyUIPreferences(), active.withoutAwgDnsServers(), remembered.withoutAwgDnsServers()).forEach {
             assertFalse(it.toNativeConfigJson().contains("awgDnsServers"))
@@ -54,7 +86,7 @@ class AwgDnsRuntimeProjectionTest {
                 requireNotNull(decodeRipDpiProxyUiPreferences(it.toNativeConfigJson())).warp.awgDnsServers.isEmpty(),
             )
         }
-        val switched = remembered.withAwgEgressPort(10809, listOf("fd77::2"))
+        val switched = remembered.withAwgEgressPort(10809, listOf("fd77::2"), credentials)
         assertEquals(
             listOf("fd77::2"),
             requireNotNull(decodeRipDpiProxyUiPreferences(switched.toNativeConfigJson())).warp.awgDnsServers,

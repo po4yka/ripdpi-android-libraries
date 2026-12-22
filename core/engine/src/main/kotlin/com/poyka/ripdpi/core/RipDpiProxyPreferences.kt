@@ -235,12 +235,13 @@ fun RipDpiProxyPreferences.ownedRelayQuicMigrationConfig(): OwnedRelayQuicMigrat
  * Returns a copy of these preferences with the WARP section configured to point the
  * proxy upstream at [port] on loopback (`enabled = true`). When AmneziaWG is the active
  * VPN-mode egress, the proxy core's existing WARP-upstream mechanism is reused to dial
- * the AWG loopback SOCKS inbound, so no new native config section is required. Non-UI
- * preferences are returned unchanged.
+ * the AWG loopback SOCKS inbound with [credentials], so no new native config section is
+ * required. Non-UI preferences are returned unchanged.
  */
 fun RipDpiProxyPreferences.withAwgEgressPort(
     port: Int,
     dnsServers: List<String>,
+    credentials: LocalSocksCredentials,
 ): RipDpiProxyPreferences =
     when (this) {
         is RipDpiProxyUIPreferences -> {
@@ -262,6 +263,7 @@ fun RipDpiProxyPreferences.withAwgEgressPort(
                         awgDnsServers = dnsServers.toList(),
                         localSocksHost = "127.0.0.1",
                         localSocksPort = port,
+                        localSocksAuth = credentials,
                     ),
                 hostAutolearn = hostAutolearn,
                 wsTunnel = wsTunnel,
@@ -279,15 +281,37 @@ fun RipDpiProxyPreferences.withAwgEgressPort(
         }
 
         is RipDpiProxyUiSessionPreferences -> {
-            copy(preferences = preferences.withAwgEgressPort(port, dnsServers) as RipDpiProxyUIPreferences)
+            copy(
+                preferences =
+                    preferences.withAwgEgressPort(port, dnsServers, credentials) as RipDpiProxyUIPreferences,
+            )
         }
 
         is RipDpiProxyJsonPreferences -> {
-            withAwgEgressPort(port, dnsServers)
+            withAwgEgressPort(port, dnsServers, credentials)
         }
 
         is RipDpiProxyCmdPreferences,
         -> {
+            this
+        }
+    }
+
+fun RipDpiProxyPreferences.withWarpSocksAuth(credentials: LocalSocksCredentials): RipDpiProxyPreferences =
+    when (this) {
+        is RipDpiProxyUIPreferences -> {
+            withRuntimeConfig(protocols, relay, warp.copy(localSocksAuth = credentials))
+        }
+
+        is RipDpiProxyUiSessionPreferences -> {
+            copy(preferences = preferences.withWarpSocksAuth(credentials) as RipDpiProxyUIPreferences)
+        }
+
+        is RipDpiProxyJsonPreferences -> {
+            withWarpSocksAuth(credentials)
+        }
+
+        is RipDpiProxyCmdPreferences -> {
             this
         }
     }
@@ -478,13 +502,15 @@ class RipDpiProxyJsonPreferences(
     internal fun withAwgEgressPort(
         port: Int,
         dnsServers: List<String>,
-    ): RipDpiProxyPreferences = projectAwgRuntime { it.withAwgEgressPort(port, dnsServers) }
+        credentials: LocalSocksCredentials,
+    ): RipDpiProxyPreferences = projectRuntime { it.withAwgEgressPort(port, dnsServers, credentials) }
 
-    internal fun withoutAwgDnsServers(): RipDpiProxyPreferences = projectAwgRuntime { it.withoutAwgDnsServers() }
+    internal fun withWarpSocksAuth(credentials: LocalSocksCredentials): RipDpiProxyPreferences =
+        projectRuntime { it.withWarpSocksAuth(credentials) }
 
-    private fun projectAwgRuntime(
-        project: (RipDpiProxyUIPreferences) -> RipDpiProxyPreferences,
-    ): RipDpiProxyPreferences {
+    internal fun withoutAwgDnsServers(): RipDpiProxyPreferences = projectRuntime { it.withoutAwgDnsServers() }
+
+    private fun projectRuntime(project: (RipDpiProxyUIPreferences) -> RipDpiProxyPreferences): RipDpiProxyPreferences {
         val decoded = decodeRipDpiProxyUiPreferences(toNativeConfigJson()) ?: return this
         val routed = project(decoded)
         val withSessionOverrides =
