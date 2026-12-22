@@ -2,6 +2,7 @@ package com.poyka.ripdpi.core
 
 import com.poyka.ripdpi.data.NativeRuntimeSnapshot
 import com.poyka.ripdpi.data.wireguard.AmneziaWgV3Parameters
+import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.Required
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -91,6 +92,8 @@ data class ResolvedRipDpiAmneziaWgConfig(
     val carrierWsAddresses: List<String>? = null,
     val localSocksHost: String,
     val localSocksPort: Int,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val localSocksAuth: LocalSocksCredentials? = null,
 ) {
     override fun toString(): String =
         "ResolvedRipDpiAmneziaWgConfig(enabled=$enabled, profileId=$profileId, " +

@@ -1,6 +1,7 @@
 package com.poyka.ripdpi.core
 
 import com.poyka.ripdpi.data.NativeRuntimeSnapshot
+import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.Serializable
 
 interface RipDpiWarpRuntime {
@@ -53,6 +54,8 @@ data class ResolvedRipDpiWarpConfig(
     val amnezia: RipDpiWarpAmneziaConfig,
     val localSocksHost: String,
     val localSocksPort: Int,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val localSocksAuth: LocalSocksCredentials? = null,
     val mtu: Int = DefaultWarpTunnelMtu,
     val socketProtection: RelaySocketProtection = RelaySocketProtection.VpnRequired,
 )

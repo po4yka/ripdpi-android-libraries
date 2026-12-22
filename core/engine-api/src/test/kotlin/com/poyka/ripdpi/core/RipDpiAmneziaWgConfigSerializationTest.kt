@@ -97,6 +97,7 @@ class RipDpiAmneziaWgConfigSerializationTest {
             carrierWsAddresses = listOf("192.0.2.7", "2001:db8::7"),
             localSocksHost = "127.0.0.1",
             localSocksPort = 10808,
+            localSocksAuth = LocalSocksCredentials("session-user", "session-pass"),
         )
 
     @Test
@@ -126,9 +127,11 @@ class RipDpiAmneziaWgConfigSerializationTest {
                 "carrierWsAddresses",
                 "localSocksHost",
                 "localSocksPort",
+                "localSocksAuth",
             )
 
         assertEquals(expectedTopLevel, obj.keys)
+        assertEquals(setOf("username", "password"), obj.getValue("localSocksAuth").jsonObject.keys)
     }
 
     @Test

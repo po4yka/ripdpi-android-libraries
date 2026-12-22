@@ -1,7 +1,9 @@
 package com.poyka.ripdpi.core
 
+import kotlinx.serialization.Serializable
 import java.security.SecureRandom
 
+@Serializable
 data class LocalSocksCredentials(
     val username: String,
     val password: String,
