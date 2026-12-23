@@ -12,6 +12,7 @@ internal object DestinationRoutingWireContract {
     private const val MaxCanonicalLength = 65_536
     private const val DigestLength = 64
     private val ValidPortRange = 1..65_535
+    private val AppTagFormat = Regex("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}")
 
     fun validate(policy: NativeDestinationRoutingConfig) {
         require(policy.defaultAction == NativeDestinationRoutingAction.TUNNELED) {
@@ -25,7 +26,7 @@ internal object DestinationRoutingWireContract {
         var canonicalLength = 0
         policy.rules.forEachIndexed { index, rule ->
             validateRule(index, rule)
-            val matcherCount = rule.domains.size + rule.ipRanges.size + rule.destinationPorts.size
+            val matcherCount = rule.domains.size + rule.ipRanges.size + rule.destinationPorts.size + rule.appTags.size
             totalMatchers += matcherCount
             require(totalMatchers <= MaxTotalMatchers) {
                 "destinationRouting matcher count exceeds $MaxTotalMatchers"
@@ -34,6 +35,7 @@ internal object DestinationRoutingWireContract {
                 rule.domains.sumOf { it.value.length } +
                 rule.ipRanges.sumOf { it.value.length } +
                 rule.destinationPorts.sumOf { it.start.toString().length + it.endInclusive.toString().length } +
+                rule.appTags.sumOf(String::length) +
                 matcherCount
             require(canonicalLength <= MaxCanonicalLength) {
                 "destinationRouting canonical matcher data exceeds $MaxCanonicalLength characters"
@@ -70,6 +72,7 @@ internal object DestinationRoutingWireContract {
             rule.destinationPorts
                 .sortedWith(compareBy(NativeDestinationPortRange::start, NativeDestinationPortRange::endInclusive))
                 .forEach { digest.put("p:${it.start}:${it.endInclusive}") }
+            rule.appTags.sorted().forEach { digest.put("a:$it") }
             digest.update(EntrySeparator)
         }
         return digest.digest().joinToString("") { "%02x".format(Locale.ROOT, it.toUByte().toInt()) }
@@ -101,8 +104,19 @@ internal object DestinationRoutingWireContract {
         require(rule.destinationPorts.size <= MaxEntriesPerField) {
             "destinationRouting.rules[$index].destinationPorts exceeds $MaxEntriesPerField entries"
         }
-        require(rule.domains.isNotEmpty() || rule.ipRanges.isNotEmpty() || rule.destinationPorts.isNotEmpty()) {
-            "destinationRouting.rules[$index] has no destination matchers"
+        require(rule.appTags.size <= MaxEntriesPerField) {
+            "destinationRouting.rules[$index].appTags exceeds $MaxEntriesPerField entries"
+        }
+        require(
+            listOf(rule.domains, rule.ipRanges, rule.destinationPorts, rule.appTags).any { it.isNotEmpty() },
+        ) {
+            "destinationRouting.rules[$index] has no matchers"
+        }
+        require(rule.appTags.distinct().size == rule.appTags.size) {
+            "destinationRouting.rules[$index] has duplicate app tags"
+        }
+        require(rule.appTags.all(AppTagFormat::matches)) {
+            "destinationRouting.rules[$index] has a malformed app tag"
         }
         require(rule.domains.distinct().size == rule.domains.size) {
             "destinationRouting.rules[$index] has duplicate domain matchers"

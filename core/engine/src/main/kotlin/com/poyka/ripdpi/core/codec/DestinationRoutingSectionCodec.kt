@@ -9,6 +9,7 @@ import com.poyka.ripdpi.core.routing.DestinationRoutingAction
 import com.poyka.ripdpi.core.routing.DestinationRoutingNetwork
 import com.poyka.ripdpi.core.routing.DestinationRoutingPolicy
 import com.poyka.ripdpi.core.routing.DestinationRoutingRule
+import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -34,6 +35,7 @@ internal object DestinationRoutingSectionCodec {
             domains = rule.domains.map { NativeDestinationDomainMatcher(it.kind.toNative(), it.value) },
             ipRanges = rule.ipRanges.map { NativeDestinationIpMatcher(it.kind.toNative(), it.value) },
             destinationPorts = rule.destinationPorts.map { NativeDestinationPortRange(it.start, it.endInclusive) },
+            appTags = rule.appTags,
         )
 
     private fun toModel(rule: NativeDestinationRoutingRule): DestinationRoutingRule =
@@ -43,6 +45,7 @@ internal object DestinationRoutingSectionCodec {
             domains = rule.domains.map { DestinationDomainMatcher(it.kind.toModel(), it.value) },
             ipRanges = rule.ipRanges.map { DestinationIpMatcher(it.kind.toModel(), it.value) },
             destinationPorts = rule.destinationPorts.map { DestinationPortRange(it.start, it.endInclusive) },
+            appTags = rule.appTags,
         )
 }
 
@@ -60,6 +63,8 @@ internal data class NativeDestinationRoutingRule(
     val domains: List<NativeDestinationDomainMatcher> = emptyList(),
     val ipRanges: List<NativeDestinationIpMatcher> = emptyList(),
     val destinationPorts: List<NativeDestinationPortRange> = emptyList(),
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val appTags: List<String> = emptyList(),
 )
 
 @Serializable
