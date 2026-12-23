@@ -34,10 +34,12 @@ class DestinationRoutingRule(
     domains: List<DestinationDomainMatcher> = emptyList(),
     ipRanges: List<DestinationIpMatcher> = emptyList(),
     destinationPorts: List<DestinationPortRange> = emptyList(),
+    appTags: List<String> = emptyList(),
 ) {
     val domains: List<DestinationDomainMatcher> = domains.immutableCopy()
     val ipRanges: List<DestinationIpMatcher> = ipRanges.immutableCopy()
     val destinationPorts: List<DestinationPortRange> = destinationPorts.immutableCopy()
+    val appTags: List<String> = appTags.immutableCopy()
 
     override fun equals(other: Any?): Boolean =
         this === other ||
@@ -47,7 +49,8 @@ class DestinationRoutingRule(
                     network == other.network &&
                     domains == other.domains &&
                     ipRanges == other.ipRanges &&
-                    destinationPorts == other.destinationPorts
+                    destinationPorts == other.destinationPorts &&
+                    appTags == other.appTags
             )
 
     override fun hashCode(): Int {
@@ -55,12 +58,13 @@ class DestinationRoutingRule(
         result = HashMultiplier * result + network.hashCode()
         result = HashMultiplier * result + domains.hashCode()
         result = HashMultiplier * result + ipRanges.hashCode()
-        return HashMultiplier * result + destinationPorts.hashCode()
+        result = HashMultiplier * result + destinationPorts.hashCode()
+        return HashMultiplier * result + appTags.hashCode()
     }
 
     override fun toString(): String =
         "DestinationRoutingRule(action=$action, network=$network, domains=$domains, " +
-            "ipRanges=$ipRanges, destinationPorts=$destinationPorts)"
+            "ipRanges=$ipRanges, destinationPorts=$destinationPorts, appTags=${appTags.size})"
 }
 
 enum class DestinationRoutingAction {

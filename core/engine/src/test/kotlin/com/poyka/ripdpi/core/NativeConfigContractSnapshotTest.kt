@@ -564,6 +564,7 @@ class NativeConfigContractSnapshotTest {
                     uidPolicyMode = "allowlist",
                     uidPolicyUids = listOf(10123, 10124),
                     uidPolicyAllowIcmp = true,
+                    awaitFlowOwner = true,
                 ),
             )
 
@@ -618,6 +619,7 @@ class NativeConfigContractSnapshotTest {
                     10124
                   ],
                   "uidPolicyAllowIcmp": true,
+                  "awaitFlowOwner": true,
                   "schemaVersion": 4
                 }
                 """,

@@ -388,4 +388,49 @@ class DestinationRoutingCodecTest {
     private companion object {
         const val CrossLanguageMixedDigest = "e7ed9f9ec8688b89eea6f22a7ae6e93e7f441a903b9f9de96d387700c122bee7"
     }
+
+    @Test
+    fun `app tags round trip with the digest that native code computes`() {
+        val tags = listOf("22222222-2222-4222", "11111111-1111-4111")
+        val policy =
+            DestinationRoutingPolicy(
+                rules =
+                    listOf(
+                        DestinationRoutingRule(
+                            action = DestinationRoutingAction.BLOCK,
+                            network = DestinationRoutingNetwork.BOTH,
+                            destinationPorts = listOf(DestinationPortRange(443, 443)),
+                            appTags = tags,
+                        ),
+                    ),
+                canonicalDigest = "be6500451e748391e6fea08cd27f52c4eb489eb8fcbb2a416c70b330ab63f9a9",
+            )
+
+        val native = DestinationRoutingSectionCodec.toNative(policy)
+        DestinationRoutingWireContract.validate(native)
+
+        assertEquals(policy, DestinationRoutingSectionCodec.toModel(native))
+    }
+
+    @Test
+    fun `malformed or repeated app tags are rejected`() {
+        val tag = "11111111-1111-4111"
+        listOf(listOf("com.example.app"), listOf(tag.replace('1', 'A')), listOf(tag, tag)).forEach { tags ->
+            val rules =
+                listOf(
+                    NativeDestinationRoutingRule(
+                        action = NativeDestinationRoutingAction.BLOCK,
+                        network = NativeDestinationRoutingNetwork.BOTH,
+                        appTags = tags,
+                    ),
+                )
+            val config =
+                NativeDestinationRoutingConfig(
+                    rules = rules,
+                    canonicalDigest = DestinationRoutingWireContract.computeCanonicalDigest(rules),
+                )
+
+            assertThrows(IllegalArgumentException::class.java) { DestinationRoutingWireContract.validate(config) }
+        }
+    }
 }
