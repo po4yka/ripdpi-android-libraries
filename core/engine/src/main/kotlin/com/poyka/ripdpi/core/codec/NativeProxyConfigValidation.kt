@@ -203,8 +203,9 @@ internal object NativeProxyConfigValidation {
         require(unknownKeys.isEmpty()) { "$path contains unknown fields: ${unknownKeys.sorted()}" }
     }
 
-    private val destinationRoutingKeys = setOf("rules", "defaultAction", "canonicalDigest")
-    private val destinationRuleKeys = setOf("action", "network", "domains", "ipRanges", "destinationPorts", "appTags")
+    private val destinationRoutingKeys = setOf("rules", "defaultAction", "canonicalDigest", "upstreams")
+    private val destinationRuleKeys =
+        setOf("action", "network", "domains", "ipRanges", "destinationPorts", "appTags", "upstreamId")
     private val domainMatcherKeys = setOf("kind", "value")
     private val ipMatcherKeys = setOf("kind", "value")
     private val portRangeKeys = setOf("start", "endInclusive")
