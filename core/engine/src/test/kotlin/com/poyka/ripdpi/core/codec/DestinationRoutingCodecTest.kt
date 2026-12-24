@@ -1,5 +1,6 @@
 package com.poyka.ripdpi.core.codec
 
+import com.poyka.ripdpi.core.LocalSocksCredentials
 import com.poyka.ripdpi.core.RipDpiProxyJsonPreferences
 import com.poyka.ripdpi.core.RipDpiProxyUIPreferences
 import com.poyka.ripdpi.core.decodeRipDpiProxyUiPreferences
@@ -12,11 +13,15 @@ import com.poyka.ripdpi.core.routing.DestinationRoutingAction
 import com.poyka.ripdpi.core.routing.DestinationRoutingNetwork
 import com.poyka.ripdpi.core.routing.DestinationRoutingPolicy
 import com.poyka.ripdpi.core.routing.DestinationRoutingRule
+import com.poyka.ripdpi.core.routing.DestinationRoutingUpstream
+import com.poyka.ripdpi.core.ruleUpstreamIds
 import com.poyka.ripdpi.core.stripRipDpiRuntimeContext
+import com.poyka.ripdpi.core.withRuleUpstreams
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -410,6 +415,39 @@ class DestinationRoutingCodecTest {
         DestinationRoutingWireContract.validate(native)
 
         assertEquals(policy, DestinationRoutingSectionCodec.toModel(native))
+    }
+
+    @Test
+    fun `a rule server round trips with the digest that native code computes`() {
+        val rule =
+            DestinationRoutingRule(
+                action = DestinationRoutingAction.UPSTREAM,
+                network = DestinationRoutingNetwork.BOTH,
+                destinationPorts = listOf(DestinationPortRange(443, 443)),
+                upstreamId = 9_007_199_254_740_993,
+            )
+        val upstream = DestinationRoutingUpstream(9_007_199_254_740_993, 20_443, LocalSocksCredentials("u", "secret"))
+        val policy =
+            DestinationRoutingPolicy(
+                rules = listOf(rule),
+                canonicalDigest = "b320fecbd0130fee64feeb34c5591906fa1b4859a8dca39fcb4dc9f0d5664a43",
+            )
+        val preferences = RipDpiProxyUIPreferences(destinationRouting = policy)
+
+        assertEquals(setOf(upstream.id), preferences.ruleUpstreamIds())
+        val json = preferences.withRuleUpstreams(listOf(upstream)).toNativeConfigJson()
+
+        val decoded = requireNotNull(decodeRipDpiProxyUiPreferences(json)).destinationRouting
+        assertEquals(policy.withUpstreams(listOf(upstream)), decoded)
+        assertFalse(decoded.upstreams.toString().contains("secret"))
+        val native = DestinationRoutingSectionCodec.toNative(decoded)
+        val mismatched = native.rules.single().copy(action = NativeDestinationRoutingAction.DIRECT)
+        assertThrows(IllegalArgumentException::class.java) {
+            DestinationRoutingWireContract.validate(nativePolicy(listOf(mismatched)))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            DestinationRoutingWireContract.validate(native.copy(upstreams = native.upstreams + native.upstreams))
+        }
     }
 
     @Test

@@ -6,6 +6,7 @@ import com.poyka.ripdpi.core.codec.RipDpiRuntimeContext
 import com.poyka.ripdpi.core.preferences.NativeProxyCreateRequest
 import com.poyka.ripdpi.core.preferences.RipDpiProxyJsonCodec
 import com.poyka.ripdpi.core.routing.DestinationRoutingPolicy
+import com.poyka.ripdpi.core.routing.DestinationRoutingUpstream
 import com.poyka.ripdpi.data.awg.AwgActivationRequest
 import com.poyka.ripdpi.data.warp.WarpRouteModeRules
 import com.poyka.ripdpi.proto.AppSettings
@@ -162,6 +163,7 @@ private fun RipDpiProxyUIPreferences.withRuntimeConfig(
     protocolConfig: RipDpiProtocolConfig,
     relayConfig: RipDpiRelayConfig,
     warpConfig: RipDpiWarpConfig = warp,
+    routing: DestinationRoutingPolicy = destinationRouting,
 ): RipDpiProxyUIPreferences =
     RipDpiProxyUIPreferences(
         listen = listen,
@@ -184,9 +186,47 @@ private fun RipDpiProxyUIPreferences.withRuntimeConfig(
         geoipDbPath = geoipDbPath,
         geositeDbPath = geositeDbPath,
         environmentKind = environmentKind,
-        destinationRouting = destinationRouting,
+        destinationRouting = routing,
         awg = awg,
     )
+
+fun RipDpiProxyPreferences.ruleUpstreamIds(): Set<Long> =
+    when (this) {
+        is RipDpiProxyUIPreferences -> {
+            destinationRouting.upstreamIds
+        }
+
+        is RipDpiProxyUiSessionPreferences -> {
+            preferences.destinationRouting.upstreamIds
+        }
+
+        is RipDpiProxyJsonPreferences -> {
+            decodeRipDpiProxyUiPreferences(toNativeConfigJson())?.destinationRouting?.upstreamIds.orEmpty()
+        }
+
+        is RipDpiProxyCmdPreferences -> {
+            emptySet()
+        }
+    }
+
+fun RipDpiProxyPreferences.withRuleUpstreams(upstreams: List<DestinationRoutingUpstream>): RipDpiProxyPreferences =
+    when (this) {
+        is RipDpiProxyUIPreferences -> {
+            withRuntimeConfig(protocols, relay, routing = destinationRouting.withUpstreams(upstreams))
+        }
+
+        is RipDpiProxyUiSessionPreferences -> {
+            copy(preferences = preferences.withRuleUpstreams(upstreams) as RipDpiProxyUIPreferences)
+        }
+
+        is RipDpiProxyJsonPreferences -> {
+            withRuleUpstreams(upstreams)
+        }
+
+        is RipDpiProxyCmdPreferences -> {
+            this
+        }
+    }
 
 /** Projects owned relay QUIC inputs without resolving unrelated proxy transports or credentials. */
 fun AppSettings.ownedRelayQuicMigrationConfig(): OwnedRelayQuicMigrationConfig =
@@ -507,6 +547,9 @@ class RipDpiProxyJsonPreferences(
 
     internal fun withWarpSocksAuth(credentials: LocalSocksCredentials): RipDpiProxyPreferences =
         projectRuntime { it.withWarpSocksAuth(credentials) }
+
+    internal fun withRuleUpstreams(upstreams: List<DestinationRoutingUpstream>): RipDpiProxyPreferences =
+        projectRuntime { it.withRuleUpstreams(upstreams) }
 
     internal fun withoutAwgDnsServers(): RipDpiProxyPreferences = projectRuntime { it.withoutAwgDnsServers() }
 

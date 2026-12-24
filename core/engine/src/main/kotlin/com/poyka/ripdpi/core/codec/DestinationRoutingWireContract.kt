@@ -11,6 +11,7 @@ internal object DestinationRoutingWireContract {
     private const val MaxRawEntryLength = 512
     private const val MaxCanonicalLength = 65_536
     private const val DigestLength = 64
+    private const val MaxUpstreams = 8
     private val ValidPortRange = 1..65_535
     private val AppTagFormat = Regex("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}")
 
@@ -20,6 +21,14 @@ internal object DestinationRoutingWireContract {
         }
         require(policy.rules.size <= MaxRules) {
             "destinationRouting.rules exceeds $MaxRules entries"
+        }
+        require(
+            policy.upstreams.size <= MaxUpstreams &&
+                policy.upstreams.distinctBy { it.id }.size == policy.upstreams.size &&
+                policy.upstreams.distinctBy { it.port }.size == policy.upstreams.size &&
+                policy.upstreams.all { it.id > 0 && it.port in ValidPortRange },
+        ) {
+            "destinationRouting.upstreams is invalid"
         }
 
         var totalMatchers = 0
@@ -73,6 +82,7 @@ internal object DestinationRoutingWireContract {
                 .sortedWith(compareBy(NativeDestinationPortRange::start, NativeDestinationPortRange::endInclusive))
                 .forEach { digest.put("p:${it.start}:${it.endInclusive}") }
             rule.appTags.sorted().forEach { digest.put("a:$it") }
+            rule.upstreamId?.let { digest.put("u:$it") }
             digest.update(EntrySeparator)
         }
         return digest.digest().joinToString("") { "%02x".format(Locale.ROOT, it.toUByte().toInt()) }
@@ -95,6 +105,12 @@ internal object DestinationRoutingWireContract {
         index: Int,
         rule: NativeDestinationRoutingRule,
     ) {
+        require((rule.upstreamId != null) == (rule.action == NativeDestinationRoutingAction.UPSTREAM)) {
+            "destinationRouting.rules[$index] has an inconsistent upstream"
+        }
+        require(rule.upstreamId == null || rule.upstreamId > 0) {
+            "destinationRouting.rules[$index] has an invalid upstream"
+        }
         require(rule.domains.size <= MaxEntriesPerField) {
             "destinationRouting.rules[$index].domains exceeds $MaxEntriesPerField entries"
         }

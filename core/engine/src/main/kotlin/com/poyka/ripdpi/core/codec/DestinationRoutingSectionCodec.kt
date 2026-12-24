@@ -1,5 +1,6 @@
 package com.poyka.ripdpi.core.codec
 
+import com.poyka.ripdpi.core.LocalSocksCredentials
 import com.poyka.ripdpi.core.routing.DestinationDomainMatcher
 import com.poyka.ripdpi.core.routing.DestinationDomainMatcherKind
 import com.poyka.ripdpi.core.routing.DestinationIpMatcher
@@ -9,6 +10,7 @@ import com.poyka.ripdpi.core.routing.DestinationRoutingAction
 import com.poyka.ripdpi.core.routing.DestinationRoutingNetwork
 import com.poyka.ripdpi.core.routing.DestinationRoutingPolicy
 import com.poyka.ripdpi.core.routing.DestinationRoutingRule
+import com.poyka.ripdpi.core.routing.DestinationRoutingUpstream
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -19,6 +21,10 @@ internal object DestinationRoutingSectionCodec {
             rules = policy.rules.map(::toNative),
             defaultAction = policy.defaultAction.toNative(),
             canonicalDigest = policy.canonicalDigest,
+            upstreams =
+                policy.upstreams.map {
+                    NativeDestinationRoutingUpstream(it.id, it.port, it.credentials.username, it.credentials.password)
+                },
         )
 
     fun toModel(config: NativeDestinationRoutingConfig): DestinationRoutingPolicy =
@@ -26,6 +32,10 @@ internal object DestinationRoutingSectionCodec {
             rules = config.rules.map(::toModel),
             defaultAction = config.defaultAction.toModel(),
             canonicalDigest = config.canonicalDigest,
+            upstreams =
+                config.upstreams.map {
+                    DestinationRoutingUpstream(it.id, it.port, LocalSocksCredentials(it.username, it.password))
+                },
         )
 
     private fun toNative(rule: DestinationRoutingRule): NativeDestinationRoutingRule =
@@ -36,6 +46,7 @@ internal object DestinationRoutingSectionCodec {
             ipRanges = rule.ipRanges.map { NativeDestinationIpMatcher(it.kind.toNative(), it.value) },
             destinationPorts = rule.destinationPorts.map { NativeDestinationPortRange(it.start, it.endInclusive) },
             appTags = rule.appTags,
+            upstreamId = rule.upstreamId,
         )
 
     private fun toModel(rule: NativeDestinationRoutingRule): DestinationRoutingRule =
@@ -46,6 +57,7 @@ internal object DestinationRoutingSectionCodec {
             ipRanges = rule.ipRanges.map { DestinationIpMatcher(it.kind.toModel(), it.value) },
             destinationPorts = rule.destinationPorts.map { DestinationPortRange(it.start, it.endInclusive) },
             appTags = rule.appTags,
+            upstreamId = rule.upstreamId,
         )
 }
 
@@ -54,7 +66,19 @@ internal data class NativeDestinationRoutingConfig(
     val rules: List<NativeDestinationRoutingRule> = emptyList(),
     val defaultAction: NativeDestinationRoutingAction = NativeDestinationRoutingAction.TUNNELED,
     val canonicalDigest: String = "",
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val upstreams: List<NativeDestinationRoutingUpstream> = emptyList(),
 )
+
+@Serializable
+internal data class NativeDestinationRoutingUpstream(
+    val id: Long,
+    val port: Int,
+    val username: String,
+    val password: String,
+) {
+    override fun toString(): String = "NativeDestinationRoutingUpstream(id=$id, port=$port, [REDACTED])"
+}
 
 @Serializable
 internal data class NativeDestinationRoutingRule(
@@ -65,6 +89,8 @@ internal data class NativeDestinationRoutingRule(
     val destinationPorts: List<NativeDestinationPortRange> = emptyList(),
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val appTags: List<String> = emptyList(),
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val upstreamId: Long? = null,
 )
 
 @Serializable
@@ -95,6 +121,9 @@ internal enum class NativeDestinationRoutingAction {
 
     @SerialName("block")
     BLOCK,
+
+    @SerialName("upstream")
+    UPSTREAM,
 }
 
 @Serializable
@@ -135,6 +164,7 @@ private fun DestinationRoutingAction.toNative(): NativeDestinationRoutingAction 
         DestinationRoutingAction.TUNNELED -> NativeDestinationRoutingAction.TUNNELED
         DestinationRoutingAction.DIRECT -> NativeDestinationRoutingAction.DIRECT
         DestinationRoutingAction.BLOCK -> NativeDestinationRoutingAction.BLOCK
+        DestinationRoutingAction.UPSTREAM -> NativeDestinationRoutingAction.UPSTREAM
     }
 
 private fun NativeDestinationRoutingAction.toModel(): DestinationRoutingAction =
@@ -142,6 +172,7 @@ private fun NativeDestinationRoutingAction.toModel(): DestinationRoutingAction =
         NativeDestinationRoutingAction.TUNNELED -> DestinationRoutingAction.TUNNELED
         NativeDestinationRoutingAction.DIRECT -> DestinationRoutingAction.DIRECT
         NativeDestinationRoutingAction.BLOCK -> DestinationRoutingAction.BLOCK
+        NativeDestinationRoutingAction.UPSTREAM -> DestinationRoutingAction.UPSTREAM
     }
 
 private fun DestinationRoutingNetwork.toNative(): NativeDestinationRoutingNetwork =

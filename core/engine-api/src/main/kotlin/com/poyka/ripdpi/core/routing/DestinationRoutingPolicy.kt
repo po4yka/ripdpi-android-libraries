@@ -1,13 +1,21 @@
 package com.poyka.ripdpi.core.routing
 
+import com.poyka.ripdpi.core.LocalSocksCredentials
 import java.util.Collections
 
 class DestinationRoutingPolicy(
     rules: List<DestinationRoutingRule> = emptyList(),
     val defaultAction: DestinationRoutingAction = DestinationRoutingAction.TUNNELED,
     val canonicalDigest: String,
+    upstreams: List<DestinationRoutingUpstream> = emptyList(),
 ) {
     val rules: List<DestinationRoutingRule> = rules.immutableCopy()
+    val upstreams: List<DestinationRoutingUpstream> = upstreams.immutableCopy()
+
+    val upstreamIds: Set<Long> get() = rules.mapNotNullTo(linkedSetOf(), DestinationRoutingRule::upstreamId)
+
+    fun withUpstreams(upstreams: List<DestinationRoutingUpstream>): DestinationRoutingPolicy =
+        DestinationRoutingPolicy(rules, defaultAction, canonicalDigest, upstreams)
 
     override fun equals(other: Any?): Boolean =
         this === other ||
@@ -15,17 +23,20 @@ class DestinationRoutingPolicy(
                 other is DestinationRoutingPolicy &&
                     rules == other.rules &&
                     defaultAction == other.defaultAction &&
-                    canonicalDigest == other.canonicalDigest
+                    canonicalDigest == other.canonicalDigest &&
+                    upstreams == other.upstreams
             )
 
     override fun hashCode(): Int {
         var result = rules.hashCode()
         result = HashMultiplier * result + defaultAction.hashCode()
-        return HashMultiplier * result + canonicalDigest.hashCode()
+        result = HashMultiplier * result + canonicalDigest.hashCode()
+        return HashMultiplier * result + upstreams.hashCode()
     }
 
     override fun toString(): String =
-        "DestinationRoutingPolicy(rules=$rules, defaultAction=$defaultAction, canonicalDigest=$canonicalDigest)"
+        "DestinationRoutingPolicy(rules=$rules, defaultAction=$defaultAction, " +
+            "canonicalDigest=$canonicalDigest, upstreams=${upstreams.size})"
 }
 
 class DestinationRoutingRule(
@@ -35,6 +46,7 @@ class DestinationRoutingRule(
     ipRanges: List<DestinationIpMatcher> = emptyList(),
     destinationPorts: List<DestinationPortRange> = emptyList(),
     appTags: List<String> = emptyList(),
+    val upstreamId: Long? = null,
 ) {
     val domains: List<DestinationDomainMatcher> = domains.immutableCopy()
     val ipRanges: List<DestinationIpMatcher> = ipRanges.immutableCopy()
@@ -50,7 +62,8 @@ class DestinationRoutingRule(
                     domains == other.domains &&
                     ipRanges == other.ipRanges &&
                     destinationPorts == other.destinationPorts &&
-                    appTags == other.appTags
+                    appTags == other.appTags &&
+                    upstreamId == other.upstreamId
             )
 
     override fun hashCode(): Int {
@@ -59,18 +72,27 @@ class DestinationRoutingRule(
         result = HashMultiplier * result + domains.hashCode()
         result = HashMultiplier * result + ipRanges.hashCode()
         result = HashMultiplier * result + destinationPorts.hashCode()
-        return HashMultiplier * result + appTags.hashCode()
+        result = HashMultiplier * result + appTags.hashCode()
+        return HashMultiplier * result + upstreamId.hashCode()
     }
 
     override fun toString(): String =
         "DestinationRoutingRule(action=$action, network=$network, domains=$domains, " +
-            "ipRanges=$ipRanges, destinationPorts=$destinationPorts, appTags=${appTags.size})"
+            "ipRanges=$ipRanges, destinationPorts=$destinationPorts, appTags=${appTags.size}, " +
+            "upstreamId=$upstreamId)"
 }
+
+data class DestinationRoutingUpstream(
+    val id: Long,
+    val port: Int,
+    val credentials: LocalSocksCredentials,
+)
 
 enum class DestinationRoutingAction {
     TUNNELED,
     DIRECT,
     BLOCK,
+    UPSTREAM,
 }
 
 enum class DestinationRoutingNetwork {
