@@ -304,25 +304,6 @@ internal object RipDpiProxyJsonCodec {
         return rewritten.toString()
     }
 
-    private fun decode(element: JsonObject): NativeProxyConfig {
-        NativeProxyConfigValidation.validatePayloadShape(element)
-        return json
-            .decodeFromJsonElement(NativeProxyConfig.serializer(), element)
-            .also(NativeProxyConfigValidation::validateSupportedPayload)
-            .also { if (it is NativeProxyConfig.Ui) PacketBackendWire.readProxyFields(element) }
-    }
-
-    private fun encode(
-        payload: NativeProxyConfig,
-        packetBackendFields: Map<String, JsonElement> = emptyMap(),
-    ): String {
-        NativeProxyConfigValidation.validateSupportedPayload(payload)
-        val document = json.encodeToJsonElement(payload).jsonObject
-        return insertWireFields(document, packetBackendFields) {
-            it == "geoipDbPath" || it == "geositeDbPath" || it == "environmentKind"
-        }.toString()
-    }
-
     @OptIn(ExperimentalSerializationApi::class)
     fun prepareNativeCreateJson(configJson: String): String {
         if (PacketBackendWire.preserveUnknownProxyFields) return configJson
@@ -337,6 +318,25 @@ internal object RipDpiProxyJsonCodec {
         val knownKeys = descriptor.elementNames.toSet() + "kind"
         return JsonObject(document.filterKeys { it in knownKeys }).toString()
     }
+}
+
+private fun decode(element: JsonObject): NativeProxyConfig {
+    NativeProxyConfigValidation.validatePayloadShape(element)
+    return RipDpiNativeProxyJson
+        .decodeFromJsonElement(NativeProxyConfig.serializer(), element)
+        .also(NativeProxyConfigValidation::validateSupportedPayload)
+        .also { if (it is NativeProxyConfig.Ui) PacketBackendWire.readProxyFields(element) }
+}
+
+private fun encode(
+    payload: NativeProxyConfig,
+    packetBackendFields: Map<String, JsonElement> = emptyMap(),
+): String {
+    NativeProxyConfigValidation.validateSupportedPayload(payload)
+    val document = RipDpiNativeProxyJson.encodeToJsonElement(payload).jsonObject
+    return insertWireFields(document, packetBackendFields) {
+        it == "geoipDbPath" || it == "geositeDbPath" || it == "environmentKind"
+    }.toString()
 }
 
 internal fun withDebugProxyLogDefault(configJson: String): String {

@@ -237,14 +237,14 @@ internal object NativeProxyConfigValidation {
                 require(payload.args.firstOrNull() != LegacyCommandLineProgram) {
                     "Legacy command-line executable alias is not supported"
                 }
-                validateDestinationRouting(payload.destinationRouting)
+                DestinationRoutingWireContract.validate(payload.destinationRouting)
             }
 
             is NativeProxyConfig.Ui -> {
                 require(payload.strategyPreset != LegacyStrategyPreset) {
                     "Legacy strategy preset alias is not supported"
                 }
-                validateDestinationRouting(payload.destinationRouting)
+                DestinationRoutingWireContract.validate(payload.destinationRouting)
                 validateAwgDnsAuthority(payload.warp)
                 if (payload.warp.enabled && payload.warp.amnezia.enabled) {
                     val config = payload.warp.amnezia
@@ -278,9 +278,5 @@ internal object NativeProxyConfigValidation {
                 InetAddress.getByName(warp.localSocksHost).isLoopbackAddress &&
                 warp.localSocksPort in 1..MaxValidPortNumber,
         ) { "AWG DNS authority requires a valid loopback upstream" }
-    }
-
-    private fun validateDestinationRouting(policy: NativeDestinationRoutingConfig) {
-        DestinationRoutingWireContract.validate(policy)
     }
 }

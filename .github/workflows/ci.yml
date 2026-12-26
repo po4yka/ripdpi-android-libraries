@@ -21,7 +21,7 @@ jobs:
       - name: Build contracts and test both runtime editions
         run: |
           ./gradlew --max-workers=2 --no-parallel -Pripdpi.requireLibXray=false \
-            :core:engine-api:assembleDebug :core:engine-api:testDebugUnitTest \
+            :core:engine:detekt :core:engine-api:assembleDebug :core:engine-api:testDebugUnitTest \
             :core:data:model:testStandardDebugUnitTest :core:data:model:testExtendedDebugUnitTest \
             :core:data:catalog:testDebugUnitTest :core:data:settings:testDebugUnitTest \
             :core:data:runtime-state:testDebugUnitTest \
