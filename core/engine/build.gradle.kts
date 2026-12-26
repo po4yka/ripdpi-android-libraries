@@ -189,6 +189,13 @@ if (findProject(":core:engine-native") != null) {
                     dependsOn(verify)
                 }
             }
+            if (variant.buildType == "debug" && !dir.isPresent && !runtimeDir.exists()) {
+                for (suffix in listOf("RuntimeClasspath", "UnitTestRuntimeClasspath")) {
+                    configurations.named("${variant.name}$suffix") {
+                        exclude(group = "com.poyka.ripdpi", module = "engine-native")
+                    }
+                }
+            }
             if (variant.buildType == "release") {
                 tasks.matching { it.name == preBuild }.configureEach {
                     dependsOn("verifyLibXrayReleaseArtifacts")

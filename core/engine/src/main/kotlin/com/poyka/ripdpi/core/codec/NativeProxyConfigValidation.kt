@@ -6,6 +6,7 @@ import com.poyka.ripdpi.data.awg.isAwgNumericAddress
 import com.poyka.ripdpi.data.wireguard.AmneziaWgWireProfile
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -112,8 +113,8 @@ internal object NativeProxyConfigValidation {
     private const val LegacyCommandLineProgram = "cia" + "dpi"
     private const val LegacyStrategyPreset = "bye" + "dpi_default"
 
-    fun validateUiPayloadShape(element: JsonElement) {
-        val payload = element as? JsonObject ?: return
+    fun validatePayloadShape(payload: JsonObject) {
+        payload["destinationRouting"]?.let(::validateDestinationRoutingShape)
         if (payload["kind"]?.jsonPrimitive?.contentOrNull != "ui") {
             return
         }
@@ -123,7 +124,6 @@ internal object NativeProxyConfigValidation {
         require(payload.keys.any(groupedUiKeys::contains)) {
             "Grouped UI config JSON must include at least one nested section"
         }
-        payload["destinationRouting"]?.let(::validateDestinationRoutingShape)
         (payload["warp"] as? JsonObject)?.get("amnezia")?.let(::validateAmneziaShape)
     }
 
@@ -165,11 +165,19 @@ internal object NativeProxyConfigValidation {
     private fun validateDestinationRoutingShape(element: JsonElement) {
         val policy = element.requireObject("destinationRouting")
         policy.requireOnlyKeys("destinationRouting", destinationRoutingKeys)
+        policy["upstreams"]?.requireArray("destinationRouting.upstreams")?.forEachIndexed { index, record ->
+            val path = "destinationRouting.upstreams[$index]"
+            val upstream = record.requireObject(path)
+            upstream.requireOnlyKeys(path, upstreamKeys)
+            upstream["id"]?.requireInteger("$path.id")
+            upstream["port"]?.requireInteger("$path.port")
+        }
         val rules = policy["rules"]?.requireArray("destinationRouting.rules") ?: return
         rules.forEachIndexed { index, ruleElement ->
             val rulePath = "destinationRouting.rules[$index]"
             val rule = ruleElement.requireObject(rulePath)
             rule.requireOnlyKeys(rulePath, destinationRuleKeys)
+            rule["upstreamId"]?.takeUnless { it == JsonNull }?.requireInteger("$rulePath.upstreamId")
             validateMatcherArray(rule, "domains", rulePath, domainMatcherKeys)
             validateMatcherArray(rule, "ipRanges", rulePath, ipMatcherKeys)
             validateMatcherArray(rule, "destinationPorts", rulePath, portRangeKeys)
@@ -189,6 +197,10 @@ internal object NativeProxyConfigValidation {
         }
     }
 
+    private fun JsonElement.requireInteger(path: String) {
+        require(this is JsonPrimitive && !isString && content.toLongOrNull() != null) { "$path must be an integer" }
+    }
+
     private fun JsonElement.requireObject(path: String): JsonObject =
         requireNotNull(this as? JsonObject) { "$path must be an object" }
 
@@ -204,6 +216,7 @@ internal object NativeProxyConfigValidation {
     }
 
     private val destinationRoutingKeys = setOf("rules", "defaultAction", "canonicalDigest", "upstreams")
+    private val upstreamKeys = setOf("id", "port", "username", "password")
     private val destinationRuleKeys =
         setOf("action", "network", "domains", "ipRanges", "destinationPorts", "appTags", "upstreamId")
     private val domainMatcherKeys = setOf("kind", "value")

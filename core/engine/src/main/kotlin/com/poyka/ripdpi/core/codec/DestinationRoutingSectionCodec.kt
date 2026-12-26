@@ -14,6 +14,7 @@ import com.poyka.ripdpi.core.routing.DestinationRoutingUpstream
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 internal object DestinationRoutingSectionCodec {
     fun toNative(policy: DestinationRoutingPolicy): NativeDestinationRoutingConfig =
@@ -34,7 +35,7 @@ internal object DestinationRoutingSectionCodec {
             canonicalDigest = config.canonicalDigest,
             upstreams =
                 config.upstreams.map {
-                    DestinationRoutingUpstream(it.id, it.port, LocalSocksCredentials(it.username, it.password))
+                    DestinationRoutingUpstream(it.id, it.port, it.credentials)
                 },
         )
 
@@ -77,6 +78,9 @@ internal data class NativeDestinationRoutingUpstream(
     val username: String,
     val password: String,
 ) {
+    @Transient
+    val credentials = LocalSocksCredentials(username, password)
+
     override fun toString(): String = "NativeDestinationRoutingUpstream(id=$id, port=$port, [REDACTED])"
 }
 

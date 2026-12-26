@@ -18,11 +18,12 @@ jobs:
           minor=$(sed -n 's/^ripdpi.compileSdkMinor=//p' gradle.properties)
           if [[ "$minor" -gt 0 ]]; then sdk="$sdk.$minor"; fi
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-$sdk"
-      - name: Build contracts and compile both runtime editions
+      - name: Build contracts and test both runtime editions
         run: |
           ./gradlew --max-workers=2 --no-parallel -Pripdpi.requireLibXray=false \
             :core:engine-api:assembleDebug :core:engine-api:testDebugUnitTest \
             :core:data:model:testStandardDebugUnitTest :core:data:model:testExtendedDebugUnitTest \
             :core:data:catalog:testDebugUnitTest :core:data:settings:testDebugUnitTest \
             :core:data:runtime-state:testDebugUnitTest \
-            :core:engine:compileStandardDebugKotlin :core:engine:compileExtendedDebugKotlin
+            :core:engine:compileStandardDebugKotlin :core:engine:compileExtendedDebugKotlin \
+            :core:engine:testStandardDebugUnitTest :core:engine:testExtendedDebugUnitTest

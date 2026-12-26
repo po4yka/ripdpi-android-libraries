@@ -17,12 +17,14 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 internal sealed interface NativeProxyConfig {
+    val destinationRouting: NativeDestinationRoutingConfig
+
     @Serializable
     @SerialName("command_line")
     data class CommandLine(
         val args: List<String>,
         val hostAutolearnStorePath: String? = null,
-        val destinationRouting: NativeDestinationRoutingConfig = NativeDestinationRoutingConfig(),
+        override val destinationRouting: NativeDestinationRoutingConfig = NativeDestinationRoutingConfig(),
         @EncodeDefault(EncodeDefault.Mode.NEVER)
         val geoipDbPath: String? = null,
         @EncodeDefault(EncodeDefault.Mode.NEVER)
@@ -50,7 +52,7 @@ internal sealed interface NativeProxyConfig {
         val warp: NativeWarpConfig = NativeWarpConfig(),
         val hostAutolearn: NativeHostAutolearnConfig = NativeHostAutolearnConfig(),
         val wsTunnel: NativeWsTunnelConfig = NativeWsTunnelConfig(),
-        val destinationRouting: NativeDestinationRoutingConfig = NativeDestinationRoutingConfig(),
+        override val destinationRouting: NativeDestinationRoutingConfig = NativeDestinationRoutingConfig(),
         @EncodeDefault(EncodeDefault.Mode.NEVER)
         val nativeLogLevel: String? = null,
         @EncodeDefault(EncodeDefault.Mode.NEVER)

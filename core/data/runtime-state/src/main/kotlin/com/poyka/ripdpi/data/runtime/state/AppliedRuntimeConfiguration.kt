@@ -76,6 +76,7 @@ data class AppliedRuntimeConfiguration(
     val dns: RuntimeConfigurationDns,
     val strategy: RuntimeConfigurationStrategy,
     val reason: RuntimeConfigurationApplyReason,
+    val hasDestinationRules: Boolean = true,
 ) {
     override fun toString(): String = "AppliedRuntimeConfiguration(mode=$mode, revision=$revision, reason=$reason)"
 }

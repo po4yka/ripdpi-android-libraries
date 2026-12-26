@@ -22,6 +22,7 @@ import com.poyka.ripdpi.core.codec.WsTunnelSectionCodec
 import com.poyka.ripdpi.core.codec.decodeEnvironmentKind
 import com.poyka.ripdpi.core.codec.insertWireFields
 import com.poyka.ripdpi.core.routing.DestinationRoutingPolicy
+import com.poyka.ripdpi.core.routing.DestinationRoutingUpstream
 import com.poyka.ripdpi.serialization.RipDpiNativeProxyJson
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerializationException
@@ -148,6 +149,22 @@ internal object RipDpiProxyJsonCodec {
         }.getOrNull()
     }
 
+    fun destinationRouting(configJson: String): DestinationRoutingPolicy {
+        val payload = decode(json.parseToJsonElement(configJson).jsonObject)
+        return DestinationRoutingSectionCodec.toModel(payload.destinationRouting)
+    }
+
+    fun rewriteRuleUpstreams(
+        configJson: String,
+        upstreams: List<DestinationRoutingUpstream>,
+    ): String {
+        val original = json.parseToJsonElement(configJson).jsonObject
+        val policy = DestinationRoutingSectionCodec.toModel(decode(original).destinationRouting)
+        if (upstreams.isEmpty() && policy.upstreams.isEmpty()) return configJson
+        val routing = DestinationRoutingSectionCodec.toNative(policy.withUpstreams(upstreams))
+        return patchObject(original, mapOf("destinationRouting" to json.encodeToJsonElement(routing))).toString()
+    }
+
     fun stripRuntimeContext(configJson: String): String {
         val original = json.parseToJsonElement(configJson).jsonObject
         val payload = decode(original)
@@ -157,6 +174,9 @@ internal object RipDpiProxyJsonCodec {
                 "logContext" to JsonNull,
                 "sessionOverrides" to JsonNull,
             )
+        original["destinationRouting"]?.jsonObject?.let { routing ->
+            updates["destinationRouting"] = JsonObject(routing - "upstreams")
+        }
         if (payload is NativeProxyConfig.Ui) {
             updates["listen"] =
                 patchObject(
@@ -285,7 +305,7 @@ internal object RipDpiProxyJsonCodec {
     }
 
     private fun decode(element: JsonObject): NativeProxyConfig {
-        NativeProxyConfigValidation.validateUiPayloadShape(element)
+        NativeProxyConfigValidation.validatePayloadShape(element)
         return json
             .decodeFromJsonElement(NativeProxyConfig.serializer(), element)
             .also(NativeProxyConfigValidation::validateSupportedPayload)

@@ -1,6 +1,7 @@
 package com.poyka.ripdpi.core.codec
 
 import com.poyka.ripdpi.core.LocalSocksCredentials
+import com.poyka.ripdpi.core.RipDpiProxyCmdPreferences
 import com.poyka.ripdpi.core.RipDpiProxyJsonPreferences
 import com.poyka.ripdpi.core.RipDpiProxyUIPreferences
 import com.poyka.ripdpi.core.decodeRipDpiProxyUiPreferences
@@ -16,6 +17,7 @@ import com.poyka.ripdpi.core.routing.DestinationRoutingRule
 import com.poyka.ripdpi.core.routing.DestinationRoutingUpstream
 import com.poyka.ripdpi.core.ruleUpstreamIds
 import com.poyka.ripdpi.core.stripRipDpiRuntimeContext
+import com.poyka.ripdpi.core.withLocalProxySessionOverrides
 import com.poyka.ripdpi.core.withRuleUpstreams
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -417,8 +419,7 @@ class DestinationRoutingCodecTest {
         assertEquals(policy, DestinationRoutingSectionCodec.toModel(native))
     }
 
-    @Test
-    fun `a rule server round trips with the digest that native code computes`() {
+    private fun serverPolicy(): DestinationRoutingPolicy {
         val rule =
             DestinationRoutingRule(
                 action = DestinationRoutingAction.UPSTREAM,
@@ -426,12 +427,83 @@ class DestinationRoutingCodecTest {
                 destinationPorts = listOf(DestinationPortRange(443, 443)),
                 upstreamId = 9_007_199_254_740_993,
             )
+        return DestinationRoutingPolicy(
+            rules = listOf(rule),
+            canonicalDigest = "b320fecbd0130fee64feeb34c5591906fa1b4859a8dca39fcb4dc9f0d5664a43",
+        )
+    }
+
+    @Test
+    fun `command line rule servers work with and without session overrides`() {
         val upstream = DestinationRoutingUpstream(9_007_199_254_740_993, 20_443, LocalSocksCredentials("u", "secret"))
-        val policy =
-            DestinationRoutingPolicy(
-                rules = listOf(rule),
-                canonicalDigest = "b320fecbd0130fee64feeb34c5591906fa1b4859a8dca39fcb4dc9f0d5664a43",
+        val command =
+            RipDpiProxyCmdPreferences(arrayOf("ripdpi", "--port", "1080"), destinationRouting = serverPolicy())
+        val session = command.withLocalProxySessionOverrides(LocalProxySessionOverrides(authToken = "session-token"))
+        for (preferences in listOf(command, session)) {
+            assertEquals(setOf(upstream.id), preferences.ruleUpstreamIds())
+            val hydrated = preferences.withRuleUpstreams(listOf(upstream))
+            val document = Json.parseToJsonElement(hydrated.toNativeConfigJson()).jsonObject
+            assertEquals("command_line", document.getValue("kind").jsonPrimitive.content)
+            assertEquals("""["ripdpi","--port","1080"]""", document.getValue("args").toString())
+            assertEquals(preferences.localAuthToken, hydrated.localAuthToken)
+            assertEquals(
+                Json.parseToJsonElement(preferences.toNativeConfigJson()).jsonObject["sessionOverrides"],
+                document["sessionOverrides"],
             )
+            val routing = document.getValue("destinationRouting").jsonObject
+            assertEquals(
+                """[{"id":9007199254740993,"port":20443,"username":"u","password":"secret"}]""",
+                routing.getValue("upstreams").toString(),
+            )
+        }
+    }
+
+    @Test
+    fun `remembered UI and command line policies keep rules without session servers`() {
+        val upstream = DestinationRoutingUpstream(9_007_199_254_740_993, 20_443, LocalSocksCredentials("u", "secret"))
+        val hydrated = serverPolicy().withUpstreams(listOf(upstream))
+        val command = RipDpiProxyCmdPreferences(arrayOf("ripdpi"), destinationRouting = hydrated)
+        val ui = RipDpiProxyUIPreferences(destinationRouting = hydrated)
+        val policyJson = RipDpiProxyUIPreferences(destinationRouting = serverPolicy()).toNativeConfigJson()
+        val expected = destinationRoutingSection(policyJson)
+        for (preferences in listOf(command, ui)) {
+            val stripped = stripRipDpiRuntimeContext(preferences.toNativeConfigJson())
+            assertFalse(stripped.contains("secret"))
+            assertEquals(expected, destinationRoutingSection(stripped))
+            assertEquals(setOf(upstream.id), RipDpiProxyJsonPreferences(stripped).ruleUpstreamIds())
+        }
+    }
+
+    @Test
+    fun `both payloads reject invalid upstream records even without rules`() {
+        val valid = """{"id":9223372036854775807,"port":20443,"username":"u","password":"p"}"""
+        val invalid =
+            listOf(
+                valid.replace("9223372036854775807", "0"),
+                valid.replace("9223372036854775807", "9223372036854775808"),
+                valid.replace("9223372036854775807", "\"1\""),
+                valid.replace("20443", "\"20443\""),
+                valid.replace("\"u\"", "\"\""),
+                valid.replace("\"p\"", "\"${"é".repeat(128)}\""),
+                valid.replace("}", ",\"unknown\":1}"),
+            )
+        for (kind in listOf("ui", "command_line")) {
+            fun payload(record: String) =
+                """{"kind":"$kind","args":["ripdpi"],"schemaVersion":2,"destinationRouting":{"upstreams":[$record]}}"""
+
+            RipDpiProxyJsonPreferences(payload(valid)).toNativeConfigJson()
+            invalid.forEach { record ->
+                assertThrows(IllegalArgumentException::class.java) {
+                    RipDpiProxyJsonPreferences(payload(record)).toNativeConfigJson()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a rule server round trips with the digest that native code computes`() {
+        val upstream = DestinationRoutingUpstream(9_007_199_254_740_993, 20_443, LocalSocksCredentials("u", "secret"))
+        val policy = serverPolicy()
         val preferences = RipDpiProxyUIPreferences(destinationRouting = policy)
 
         assertEquals(setOf(upstream.id), preferences.ruleUpstreamIds())

@@ -201,11 +201,11 @@ fun RipDpiProxyPreferences.ruleUpstreamIds(): Set<Long> =
         }
 
         is RipDpiProxyJsonPreferences -> {
-            decodeRipDpiProxyUiPreferences(toNativeConfigJson())?.destinationRouting?.upstreamIds.orEmpty()
+            RipDpiProxyJsonCodec.destinationRouting(toNativeConfigJson()).upstreamIds
         }
 
         is RipDpiProxyCmdPreferences -> {
-            emptySet()
+            destinationRouting.upstreamIds
         }
     }
 
@@ -224,7 +224,7 @@ fun RipDpiProxyPreferences.withRuleUpstreams(upstreams: List<DestinationRoutingU
         }
 
         is RipDpiProxyCmdPreferences -> {
-            this
+            RipDpiProxyJsonPreferences(toNativeConfigJson()).withRuleUpstreams(upstreams)
         }
     }
 
@@ -523,8 +523,11 @@ class RipDpiProxyJsonPreferences(
     }
 
     internal fun withUdpAssociateEnabled(enabled: Boolean): RipDpiProxyPreferences =
+        withConfigJson(RipDpiProxyJsonCodec.rewriteUdpAssociateEnabled(configJson, enabled))
+
+    private fun withConfigJson(updated: String): RipDpiProxyJsonPreferences =
         RipDpiProxyJsonPreferences(
-            configJson = RipDpiProxyJsonCodec.rewriteUdpAssociateEnabled(configJson, enabled),
+            configJson = updated,
             hostAutolearnStorePath = hostAutolearnStorePath,
             networkScopeKey = networkScopeKey,
             runtimeContext = runtimeContext,
@@ -549,7 +552,7 @@ class RipDpiProxyJsonPreferences(
         projectRuntime { it.withWarpSocksAuth(credentials) }
 
     internal fun withRuleUpstreams(upstreams: List<DestinationRoutingUpstream>): RipDpiProxyPreferences =
-        projectRuntime { it.withRuleUpstreams(upstreams) }
+        withConfigJson(RipDpiProxyJsonCodec.rewriteRuleUpstreams(configJson, upstreams))
 
     internal fun withoutAwgDnsServers(): RipDpiProxyPreferences = projectRuntime { it.withoutAwgDnsServers() }
 
